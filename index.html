@@ -216,10 +216,16 @@ $("draw").onclick=()=>{
  if(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
   $("currentName").animate?.([{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
  }
- // Solo cuentan los cartones que se completan con esta bola.
+ // Una sola señal por bola. El bingo tiene prioridad sobre cualquier línea.
  seen.add(next);
- const newBingo=data.cards.some(card=>card.codes.includes(next)&&card.codes.every(code=>seen.has(code)));
- try{navigator.vibrate?.(newBingo?[80,90,80,90,80]:25);}catch{}
+ let signal=null;
+ for(const card of data.cards){
+  if(!card.codes.includes(next))continue;
+  const {bingo,rows}=assess(card,seen);
+  if(bingo){signal=[80,90,80,90,80];break;}
+  if(rows.some(row=>row.includes(next)&&row.every(code=>seen.has(code))))signal=120;
+ }
+ if(signal)try{navigator.vibrate?.(signal);}catch{}
 };
 $("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){history.pop();render();save();}};
 $("reset").onclick=()=>{
