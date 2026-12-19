@@ -216,7 +216,10 @@ $("draw").onclick=()=>{
  if(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
   $("currentName").animate?.([{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
  }
- try{navigator.vibrate?.(25);}catch{}
+ // Solo cuentan los cartones que se completan con esta bola.
+ seen.add(next);
+ const newBingo=data.cards.some(card=>card.codes.includes(next)&&card.codes.every(code=>seen.has(code)));
+ try{navigator.vibrate?.(newBingo?[80,90,80,90,80]:25);}catch{}
 };
 $("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){history.pop();render();save();}};
 $("reset").onclick=()=>{
