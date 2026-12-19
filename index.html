@@ -70,7 +70,7 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 <details class="card board" id="board"><summary>Ver tablero de PLU <span id="boardCount"></span></summary><div class="numbers" id="numbers"></div></details>
 <details class="card board"><summary>Bolas de esta partida</summary><ol id="historyAll"></ol></details>
 <details class="card board" id="past"><summary>Partidas anteriores</summary><p class="muted">Últimas 30 partidas guardadas en este navegador al empezar otra.</p><div id="archive"></div></details>
-<div class="toolbar"><button type="button" class="secondary" id="vibrateTest">Probar avisos</button><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
+<div class="toolbar"><button type="button" class="secondary" id="lineTest">Probar línea</button><button type="button" class="secondary" id="vibrateTest">Probar bingo</button><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
 <p id="vibrateStatus" class="muted" role="status" hidden></p>
 <div id="storageWarning" class="storage-warning" hidden>Este navegador no permite guardar la partida. No cierres la página durante el bingo.</div>
 </div>
@@ -139,7 +139,7 @@ function vibratePrize(bingo,test=false){
   }else if(!navigator.vibrate(bingo?[200,140,200,140,200]:300)){
    message="El navegador ha rechazado la vibración. Prueba desde el navegador del móvil con la página en primer plano.";
   }else if(test){
-   message="El navegador ha aceptado los tres pulsos. Si no los notas, revisa la vibración del móvil y el modo No molestar.";
+   message="El navegador ha aceptado la vibración. Si no los notas, revisa la vibración del móvil y el modo No molestar.";
   }
  }catch{
   message="No se pudo solicitar la vibración. Prueba a abrir la web fuera de la aplicación.";
@@ -157,41 +157,68 @@ function prepareSound(){
   return audioContext.state==="running"?Promise.resolve(true):audioContext.resume().then(()=>audioContext.state==="running",()=>false);
  }catch{return Promise.resolve(false);}
 }
+// Melodías originales. Notas MIDI y tiempos en segundos.
 async function playPrize(bingo,ready){
  if(!(await ready)||document.hidden)return false;
  try{
-  const ctx=audioContext;
-  const start=ctx.currentTime+.035;
-  // Melodías originales: campanita ascendente y fanfarria de videojuego.
-  const notes=bingo?[
-   [523.25,0,.12],[659.25,.13,.12],[783.99,.26,.12],[1046.50,.39,.24],
-   [783.99,.67,.12],[932.33,.81,.12],[1046.50,.95,.32],[523.25,.95,.32]
-  ]:[[659.25,0,.18],[1046.50,.18,.32]];
+  const ctx=audioContext,start=ctx.currentTime+.04;
   const master=ctx.createGain();
-  master.gain.value=.5;
+  master.gain.value=.78;
   master.connect(ctx.destination);
-  for(const [freq,offset,length] of notes){
-   const osc=ctx.createOscillator(),gain=ctx.createGain(),t=start+offset;
-   osc.type="triangle";
-   osc.frequency.value=freq;
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  function note(n,at,duration,voice="brass",level=.1){
+   const t=start+at,osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type=voice==="brass"?"sawtooth":voice==="bell"?"sine":"triangle";
+   osc.frequency.value=hz(n);
+   const attack=voice==="brass"?.035:.008;
    gain.gain.setValueAtTime(.0001,t);
-   gain.gain.exponentialRampToValueAtTime(.18,t+.012);
-   gain.gain.exponentialRampToValueAtTime(.0001,t+length);
-   osc.connect(gain);gain.connect(master);
-   osc.start(t);osc.stop(t+length+.02);
+   gain.gain.exponentialRampToValueAtTime(level,t+attack);
+   gain.gain.exponentialRampToValueAtTime(level*.62,t+duration*.65);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   if(voice==="brass"){
+    const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=2100;filter.Q.value=.55;
+    osc.connect(filter);filter.connect(gain);
+   }else osc.connect(gain);
+   gain.connect(master);
+   osc.start(t);osc.stop(t+duration+.01);
   }
-  setTimeout(()=>master.disconnect(),1700);
+  function drum(at,pitch,level){
+   const t=start+at,osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type="sine";osc.frequency.setValueAtTime(pitch,t);osc.frequency.exponentialRampToValueAtTime(pitch*.38,t+.1);
+   gain.gain.setValueAtTime(level,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
+   osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+.15);
+  }
+  if(bingo){
+   // Metales brillantes, bajo de marcha y resolución triunfal.
+   const melody=[[74,0,.24],[69,.28,.14],[71,.44,.14],[78,.60,.34],[76,.98,.18],[81,1.20,.42],[79,1.68,.17],[78,1.88,.17],[76,2.08,.22],[74,2.34,.9]];
+   for(const [n,t,d] of melody){note(n,t,d,"brass",.115);note(n+12,t,d,"bell",.026);}
+   const chords=[[[62,66,69],0,.55],[[59,62,66],.60,.55],[[67,71,74],1.20,.44],[[69,73,76],1.68,.63],[[62,66,69],2.34,1.02]];
+   for(const [ns,t,d] of chords)for(const n of ns)note(n,t,d,"brass",.031);
+   for(const [n,t,d] of [[38,0,.28],[45,.30,.22],[35,.60,.30],[42,.96,.20],[43,1.2,.30],[45,1.68,.28],[45,2.06,.22],[38,2.34,.95]])note(n,t,d,"bass",.082);
+   for(const t of [0,.28,.60,.98,1.20,1.68,1.88,2.08,2.34])drum(t,110,.095);
+   note(86,2.34,.72,"bell",.044);note(81,2.42,.65,"bell",.036);note(78,2.5,.57,"bell",.032);
+  }else{
+   // Tres saltitos de xilófono y un remate cómico.
+   for(const [n,t,d] of [[72,0,.18],[76,.16,.18],[81,.32,.24],[79,.64,.18],[84,.82,.47]]){
+    note(n,t,d,"plucked",.145);note(n+12,t,d*.7,"bell",.045);
+   }
+   note(60,.82,.43,"bass",.11);note(64,.82,.35,"plucked",.055);note(67,.82,.35,"plucked",.055);
+   drum(.64,170,.10);drum(.82,125,.09);
+  }
+  setTimeout(()=>master.disconnect(),bingo?3700:1600);
   return true;
  }catch{return false;}
 }
-$("vibrateTest").onclick=async()=>{
+async function testPrize(bingo){
  const ready=prepareSound();
- vibratePrize(true,true);
- const audioOK=await playPrize(true,ready);
+ vibratePrize(bingo,true);
+ const audioOK=await playPrize(bingo,ready);
  const status=$("vibrateStatus");
  status.textContent+=(audioOK?" · Sonido de prueba solicitado. Si no lo oyes, revisa el volumen del móvil.":" · El navegador no ha permitido reproducir el sonido.");
  status.hidden=false;
-};
+}
+$("lineTest").onclick=()=>testPrize(false);
+$("vibrateTest").onclick=()=>testPrize(true);
 function celebrate(bingo,winners){
  closePrize();
  $("prizeTitle").textContent=bingo?"¡BINGO!":"¡LÍNEA!";
