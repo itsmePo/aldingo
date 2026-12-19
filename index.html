@@ -216,15 +216,12 @@ $("draw").onclick=()=>{
  if(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
   $("currentName").animate?.([{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
  }
- // Una sola señal por bola. El bingo tiene prioridad sobre cualquier línea.
+ // Deducir la primera línea del historial también al recargar o deshacer.
+ const hadLine=data.cards.some(card=>assess(card,seen).lines>0);
  seen.add(next);
- let signal=null;
- for(const card of data.cards){
-  if(!card.codes.includes(next))continue;
-  const {bingo,rows}=assess(card,seen);
-  if(bingo){signal=[80,90,80,90,80];break;}
-  if(rows.some(row=>row.includes(next)&&row.every(code=>seen.has(code))))signal=120;
- }
+ const bingo=data.cards.some(card=>card.codes.includes(next)&&assess(card,seen).bingo);
+ const firstLine=!hadLine&&data.cards.some(card=>assess(card,seen).lines>0);
+ const signal=bingo?[80,90,80,90,80]:firstLine?120:null;
  if(signal)try{navigator.vibrate?.(signal);}catch{}
 };
 $("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){history.pop();render();save();}};
