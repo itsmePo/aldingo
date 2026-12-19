@@ -70,7 +70,7 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 <details class="card board" id="board"><summary>Ver tablero de PLU <span id="boardCount"></span></summary><div class="numbers" id="numbers"></div></details>
 <details class="card board"><summary>Bolas de esta partida</summary><ol id="historyAll"></ol></details>
 <details class="card board" id="past"><summary>Partidas anteriores</summary><p class="muted">Últimas 30 partidas guardadas en este navegador al empezar otra.</p><div id="archive"></div></details>
-<div class="toolbar"><button type="button" class="secondary" id="vibrateTest">Probar vibración</button><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
+<div class="toolbar"><button type="button" class="secondary" id="vibrateTest">Probar avisos</button><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
 <p id="vibrateStatus" class="muted" role="status" hidden></p>
 <div id="storageWarning" class="storage-warning" hidden>Este navegador no permite guardar la partida. No cierres la página durante el bingo.</div>
 </div>
@@ -147,7 +147,51 @@ function vibratePrize(bingo,test=false){
  status.textContent=message;
  status.hidden=!message;
 }
-$("vibrateTest").onclick=()=>vibratePrize(true,true);
+// Crear y reactivar el audio con una pulsación real (también en Safari).
+let audioContext=null;
+function prepareSound(){
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return Promise.resolve(false);
+  audioContext??=new Audio();
+  return audioContext.state==="running"?Promise.resolve(true):audioContext.resume().then(()=>audioContext.state==="running",()=>false);
+ }catch{return Promise.resolve(false);}
+}
+async function playPrize(bingo,ready){
+ if(!(await ready)||document.hidden)return false;
+ try{
+  const ctx=audioContext;
+  const start=ctx.currentTime+.035;
+  // Melodías originales: campanita ascendente y fanfarria de videojuego.
+  const notes=bingo?[
+   [523.25,0,.12],[659.25,.13,.12],[783.99,.26,.12],[1046.50,.39,.24],
+   [783.99,.67,.12],[932.33,.81,.12],[1046.50,.95,.32],[523.25,.95,.32]
+  ]:[[659.25,0,.18],[1046.50,.18,.32]];
+  const master=ctx.createGain();
+  master.gain.value=.5;
+  master.connect(ctx.destination);
+  for(const [freq,offset,length] of notes){
+   const osc=ctx.createOscillator(),gain=ctx.createGain(),t=start+offset;
+   osc.type="triangle";
+   osc.frequency.value=freq;
+   gain.gain.setValueAtTime(.0001,t);
+   gain.gain.exponentialRampToValueAtTime(.18,t+.012);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+   osc.connect(gain);gain.connect(master);
+   osc.start(t);osc.stop(t+length+.02);
+  }
+  setTimeout(()=>master.disconnect(),1700);
+  return true;
+ }catch{return false;}
+}
+$("vibrateTest").onclick=async()=>{
+ const ready=prepareSound();
+ vibratePrize(true,true);
+ const audioOK=await playPrize(true,ready);
+ const status=$("vibrateStatus");
+ status.textContent+=(audioOK?" · Sonido de prueba solicitado. Si no lo oyes, revisa el volumen del móvil.":" · El navegador no ha permitido reproducir el sonido.");
+ status.hidden=false;
+};
 function celebrate(bingo,winners){
  closePrize();
  $("prizeTitle").textContent=bingo?"¡BINGO!":"¡LÍNEA!";
@@ -268,6 +312,7 @@ async function fromFile(e){
 $("fileStart").addEventListener("change",fromFile);$("fileChange").addEventListener("change",fromFile);
 $("draw").onclick=()=>{
  if(!data||$("prize").open)return;
+ const audioReady=prepareSound();
  const seen=new Set(history);
  const next=redo.pop()??choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));
  if(next===null)return;
@@ -284,6 +329,7 @@ $("draw").onclick=()=>{
  const winners=bingos.length?bingos:hadLine?[]:candidates.filter(card=>assess(card,seen).lines>0);
  if(winners.length){
   vibratePrize(bingos.length>0);
+  void playPrize(bingos.length>0,audioReady);
   celebrate(bingos.length>0,winners);
  }
 };
