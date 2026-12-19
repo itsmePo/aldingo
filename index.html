@@ -18,7 +18,19 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 #credit{display:flex;min-height:28px;padding:3px 2px;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
 #joke{position:fixed;z-index:5;top:12px;left:50%;transform:translateX(-50%);width:min(360px,94%);padding:16px 20px;background:var(--navy);color:white;border-radius:16px;box-shadow:0 6px 24px #172b4c42;line-height:1.55;pointer-events:none}
 #joke b{color:#93defd}
-#draw.cooling{opacity:.72}
+#prize{width:min(90vw,400px);border:0;border-radius:26px;padding:0;background:transparent;color:var(--navy);box-shadow:0 16px 70px #11245355;overflow:visible}
+#prize::backdrop{background:#0b214661}
+#prizeClose{display:grid;width:100%;padding:26px 18px 20px;gap:12px;background:linear-gradient(90deg,#3da0cd 33%,var(--navy) 33% 66%,var(--purple) 66%) top / 100% 9px no-repeat white;border-radius:inherit;color:inherit;text-align:center;overflow-wrap:anywhere;max-height:85dvh;overflow:auto}
+#prizeTitle{font-size:clamp(44px,13vw,68px);font-weight:1000;letter-spacing:-.05em;line-height:1.1}
+#prizeCards{color:#733aac;font-size:21px}
+#prizeProduct{font-size:17px}
+#prizeClose small{color:var(--muted);font-weight:500}
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+#confetti i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:fall 3s linear both}
+@keyframes fall{to{transform:translate(6vw,110vh) rotate(680deg) rotateY(540deg)}}
+@keyframes pop{from{transform:scale(.8);opacity:0}70%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:no-preference){#prize[open]{animation:pop .28s ease-out}}
+@media(prefers-reduced-motion:reduce){#confetti{display:none}}
 @media(max-width:440px){#fullscreen{font-size:0;padding:10px;width:46px}#fullscreen::before{content:"⛶";font-size:24px;line-height:1}}
 #archive details{border-top:1px solid var(--line);padding:14px 0 2px}
 #archive summary{font-size:14px}
@@ -26,6 +38,10 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 </style>
 </head>
 <body>
+<dialog id="prize" aria-labelledby="prizeTitle" aria-describedby="prizeCards prizeProduct">
+<div id="confetti" aria-hidden="true"></div>
+<button id="prizeClose" type="button"><span id="prizeTitle"></span><span id="prizeCards"></span><span id="prizeProduct"></span><small>Toca para continuar</small></button>
+</dialog>
 <main>
 <div id="joke" role="status" hidden><b>Al</b> · <span id="alLine"></span><br><b>Di</b> · <span id="diLine"></span></div>
 <header><div><div class="logo" aria-label="ALDINGO"><span class="al">AL</span><span class="di">DI</span><span class="ngo">NGO</span></div><button id="credit" type="button">Made by Pandacode🐼</button></div><button class="secondary" id="fullscreen" type="button" aria-label="Pantalla completa">⛶ Pantalla completa</button></header>
@@ -100,12 +116,34 @@ async function syncScreen(){
 }
 document.addEventListener("visibilitychange",syncScreen);
 window.addEventListener("pageshow",syncScreen);
-let cooling=false;
+let redo=[],prizeTimer;
+function closePrize(){
+ clearTimeout(prizeTimer);
+ if($("prize").open)$("prize").close();
+ $("confetti").replaceChildren();
+}
+$("prize").onclick=closePrize;
+$("prize").oncancel=closePrize;
+function celebrate(bingo,winners){
+ closePrize();
+ $("prizeTitle").textContent=bingo?"¡BINGO!":"¡LÍNEA!";
+ $("prizeCards").textContent=(winners.length===1?"Cartón ":"Cartones ")+winners.map(c=>String(c.id).padStart(3,"0")).join(", ");
+ $("prizeProduct").textContent=$("currentName").textContent;
+ for(let i=0;i<60;i++){
+  const bit=document.createElement("i");
+  bit.style.left=((i*37)%103-4)+"%";
+  bit.style.background=["#3da0cd","var(--navy)","var(--purple)"][i%3];
+  bit.style.animationDelay=(i%11)*.16+"s";
+  bit.style.animationDuration=(2.1+(i%7)*.2)+"s";
+  $("confetti").append(bit);
+ }
+ $("prize").showModal();
+ prizeTimer=setTimeout(closePrize,5000);
+}
 function updateDraw(){
  const done=history.length===data.records.length;
- $("draw").disabled=done||cooling;
+ $("draw").disabled=done;
  $("draw").textContent=done?"Sorteo completo":"Sacar bola";
- $("draw").classList.toggle("cooling",cooling&&!done);
 }
 function validate(raw){
  if(!raw||!Array.isArray(raw.records)||raw.records.length<16||!Array.isArray(raw.cards)||!raw.cards.length)throw Error("El archivo no es una partida válida.");
@@ -161,7 +199,7 @@ function archiveCurrent(){
   return true;
  }catch{return confirm("No se pudo guardar esta partida. ¿Continuar y perderla?");}
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify({data,history,selected}));$("storageWarning").hidden=true;}catch(e){$("storageWarning").hidden=false;}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({data,history,selected,redo}));$("storageWarning").hidden=true;}catch(e){$("storageWarning").hidden=false;}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function render(){
  $("setup").hidden=!!data;$("game").hidden=!data;if(!data)return;
@@ -196,7 +234,7 @@ function load(raw){
  const parsed=validate(raw);
  if(data&&history.length&&!confirm("¿Guardar la partida actual y cambiar de archivo?"))return;
  if(!archiveCurrent())return;
- data=parsed;history=[];selected="";setupSelect();render();save();
+ data=parsed;history=[];redo=[];selected="";setupSelect();render();save();
 }
 async function fromFile(e){
  const file=e.target.files[0];e.target.value="";if(!file)return;
@@ -205,12 +243,10 @@ async function fromFile(e){
 }
 $("fileStart").addEventListener("change",fromFile);$("fileChange").addEventListener("change",fromFile);
 $("draw").onclick=()=>{
- if(!data||cooling)return;
+ if(!data)return;
  const seen=new Set(history);
- const next=choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));
+ const next=redo.pop()??choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));
  if(next===null)return;
- cooling=true;
- setTimeout(()=>{cooling=false;updateDraw();},1000);
  history.push(next);
  render();save();
  if(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
@@ -219,16 +255,19 @@ $("draw").onclick=()=>{
  // Deducir la primera línea del historial también al recargar o deshacer.
  const hadLine=data.cards.some(card=>assess(card,seen).lines>0);
  seen.add(next);
- const bingo=data.cards.some(card=>card.codes.includes(next)&&assess(card,seen).bingo);
- const firstLine=!hadLine&&data.cards.some(card=>assess(card,seen).lines>0);
- const signal=bingo?[80,90,80,90,80]:firstLine?120:null;
- if(signal)try{navigator.vibrate?.(signal);}catch{}
+ const candidates=data.cards.filter(card=>card.codes.includes(next));
+ const bingos=candidates.filter(card=>assess(card,seen).bingo);
+ const winners=bingos.length?bingos:hadLine?[]:candidates.filter(card=>assess(card,seen).lines>0);
+ if(winners.length){
+  try{navigator.vibrate?.(bingos.length?[80,90,80,90,80]:120);}catch{}
+  celebrate(bingos.length>0,winners);
+ }
 };
-$("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){history.pop();render();save();}};
+$("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){redo.push(history.pop());render();save();}};
 $("reset").onclick=()=>{
  if(history.length&&!confirm("¿Guardar esta partida en el historial y empezar otra?"))return;
  if(!archiveCurrent())return;
- history=[];selected="";render();save();
+ history=[];redo=[];selected="";render();save();
 };
 $("cardSelect").onchange=e=>{selected=e.target.value;render();save();};
 $("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert("Pantalla completa no disponible en este navegador.");}catch{alert("No se pudo activar la pantalla completa.");}};
@@ -236,8 +275,12 @@ if(!document.documentElement.requestFullscreen)$("fullscreen").hidden=true;
 try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved){data=validate(saved.data);
  const bundled=validate(JSON.parse($("defaultGame").textContent));
  if(JSON.stringify(data.cards)===JSON.stringify(bundled.cards)&&data.records.length===bundled.records.length&&data.records.every((r,i)=>r.plu===bundled.records[i].plu)) data=bundled;
- const allowed=new Set(data.records.map(r=>r.plu));if(!Array.isArray(saved.history)||new Set(saved.history).size!==saved.history.length||saved.history.some(n=>!allowed.has(n)))throw Error("Historial inválido");history=saved.history;selected=data.cards.some(c=>String(c.id)===saved.selected)?saved.selected:"";setupSelect();save();}}catch(e){data=null;history=[];selected="";}
-if(!data){try{data=validate(JSON.parse($("defaultGame").textContent));history=[];selected="";setupSelect();save();}catch(e){$("error").textContent="No se pudo iniciar la partida: "+e.message;}}
+ const allowed=new Set(data.records.map(r=>r.plu));if(!Array.isArray(saved.history)||new Set(saved.history).size!==saved.history.length||saved.history.some(n=>!allowed.has(n)))throw Error("Historial inválido");history=saved.history;
+ const remaining=new Set(allowed);
+ history.forEach(n=>remaining.delete(n));
+ redo=Array.isArray(saved.redo)&&saved.redo.every(n=>remaining.delete(n))?saved.redo:[];
+ selected=data.cards.some(c=>String(c.id)===saved.selected)?saved.selected:"";setupSelect();save();}}catch(e){data=null;history=[];redo=[];selected="";}
+if(!data){try{data=validate(JSON.parse($("defaultGame").textContent));history=[];redo=[];selected="";setupSelect();save();}catch(e){$("error").textContent="No se pudo iniciar la partida: "+e.message;}}
 render();
 </script>
 </body>
