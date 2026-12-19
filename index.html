@@ -65,7 +65,8 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 <details class="card board" id="board"><summary>Ver tablero de PLU <span id="boardCount"></span></summary><div class="numbers" id="numbers"></div></details>
 <details class="card board"><summary>Bolas de esta partida</summary><ol id="historyAll"></ol></details>
 <details class="card board" id="past"><summary>Partidas anteriores</summary><p class="muted">Últimas 30 partidas guardadas en este navegador al empezar otra.</p><div id="archive"></div></details>
-<div class="toolbar"><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
+<div class="toolbar"><button type="button" class="secondary" id="vibrateTest">Probar vibración</button><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
+<p id="vibrateStatus" class="muted" role="status" hidden></p>
 <div id="storageWarning" class="storage-warning" hidden>Este navegador no permite guardar la partida. No cierres la página durante el bingo.</div>
 </div>
 <footer>ALDINGO · Tu progreso se guarda en este navegador.</footer>
@@ -124,6 +125,24 @@ function closePrize(){
 }
 $("prize").onclick=closePrize;
 $("prize").oncancel=closePrize;
+function vibratePrize(bingo,test=false){
+ const status=$("vibrateStatus");
+ let message="";
+ try{
+  if(typeof navigator.vibrate!=="function"){
+   message="Este navegador no ofrece vibración. Prueba a abrir la web directamente en el navegador del móvil.";
+  }else if(!navigator.vibrate(bingo?[200,140,200,140,200]:300)){
+   message="El navegador ha rechazado la vibración. Prueba desde el navegador del móvil con la página en primer plano.";
+  }else if(test){
+   message="El navegador ha aceptado los tres pulsos. Si no los notas, revisa la vibración del móvil y el modo No molestar.";
+  }
+ }catch{
+  message="No se pudo solicitar la vibración. Prueba a abrir la web fuera de la aplicación.";
+ }
+ status.textContent=message;
+ status.hidden=!message;
+}
+$("vibrateTest").onclick=()=>vibratePrize(true,true);
 function celebrate(bingo,winners){
  closePrize();
  $("prizeTitle").textContent=bingo?"¡BINGO!":"¡LÍNEA!";
@@ -259,7 +278,7 @@ $("draw").onclick=()=>{
  const bingos=candidates.filter(card=>assess(card,seen).bingo);
  const winners=bingos.length?bingos:hadLine?[]:candidates.filter(card=>assess(card,seen).lines>0);
  if(winners.length){
-  try{navigator.vibrate?.(bingos.length?[80,90,80,90,80]:120);}catch{}
+  vibratePrize(bingos.length>0);
   celebrate(bingos.length>0,winners);
  }
 };
