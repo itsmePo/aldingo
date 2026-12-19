@@ -14,11 +14,21 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 .chip{display:grid;place-items:center;text-align:center;line-height:1.2;padding:3px 5px;text-wrap:balance;background:#edf3fb;color:var(--navy);border-radius:10px;font-weight:750;font-variant-numeric:tabular-nums}.history:empty::before{content:"Aquí aparecerán las últimas bolas";grid-area:1/1/4/3;display:grid;place-items:center;text-align:center;border-radius:12px;background:#f5f8fc;color:var(--muted)}
 .chip:first-child{background:var(--purple);color:white}.muted{color:var(--muted);font-size:14px;margin:8px 0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls select{min-height:44px;background:white;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);flex:1;min-width:100px}.checkgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:12px}.cell{border:1px solid var(--line);border-radius:8px;min-height:36px;display:grid;place-items:center;font-weight:750;background:#f7f9fc}.cell.hit{background:#e8f4ec;color:#1b6d40;border-color:#a9d8b8}.result{min-height:2.8em;margin:10px 0 0;font-weight:750;font-size:14px}.result.win{color:#1b6d40}.board{margin-top:16px}.board summary{font-weight:800;cursor:pointer;display:flex;justify-content:space-between;align-items:center}.board summary::after{content:"＋";color:var(--purple)}.board[open] summary::after{content:"−"}.numbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(45px,1fr));gap:6px;margin-top:14px}.numbers .cell{min-height:37px}.numbers .cell.hit{color:white;background:var(--purple);border-color:var(--purple)}.toolbar{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}.setup{max-width:560px;margin:45px auto;text-align:center;padding:35px 22px}.setup h1{font-size:27px;margin:0 0 10px}.setup p{line-height:1.5;color:var(--muted)}.setup .file{background:var(--purple);color:white;margin-top:12px;min-height:56px;padding:15px 25px}.file input{position:absolute;width:1px;height:1px;opacity:0}.error{color:#a42439;font-weight:650;min-height:1.2em;margin-top:15px}.storage-warning{margin:12px 0;color:#986018;font-size:14px}footer{margin-top:22px;text-align:center;color:var(--muted);font-size:13px}[hidden]{display:none!important}
 @media(max-width:680px){header{margin-bottom:15px}main{padding:12px 10px 30px}.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:minmax(0,1fr)}.card{padding:16px;border-radius:18px}.draw{min-height:315px}.toolbar{justify-content:stretch}.toolbar button,.toolbar .file{flex:1}header{flex-wrap:wrap}.logo{font-size:44px}.actions{flex-wrap:wrap}.primary{flex:1;min-width:0;font-size:18px;padding:8px;line-height:1.15}.setup{margin-top:25px}}
+
+#credit{display:flex;min-height:28px;padding:3px 2px;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
+#joke{position:fixed;z-index:5;top:12px;left:50%;transform:translateX(-50%);width:min(360px,94%);padding:16px 20px;background:var(--navy);color:white;border-radius:16px;box-shadow:0 6px 24px #172b4c42;line-height:1.55;pointer-events:none}
+#joke b{color:#93defd}
+#draw.cooling{opacity:.72}
+@media(max-width:440px){#fullscreen{font-size:0;padding:10px;width:46px}#fullscreen::before{content:"⛶";font-size:24px;line-height:1}}
+#archive details{border-top:1px solid var(--line);padding:14px 0 2px}
+#archive summary{font-size:14px}
+#archive li{margin:6px 0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
-<header><div class="logo" aria-label="ALDINGO"><span class="al">AL</span><span class="di">DI</span><span class="ngo">NGO</span></div><button class="secondary" id="fullscreen" type="button" aria-label="Pantalla completa">⛶ Pantalla completa</button></header>
+<div id="joke" role="status" hidden><b>Al</b> · <span id="alLine"></span><br><b>Di</b> · <span id="diLine"></span></div>
+<header><div><div class="logo" aria-label="ALDINGO"><span class="al">AL</span><span class="di">DI</span><span class="ngo">NGO</span></div><button id="credit" type="button">Made by Pandacode🐼</button></div><button class="secondary" id="fullscreen" type="button" aria-label="Pantalla completa">⛶ Pantalla completa</button></header>
 <section class="card setup" id="setup">
 <h1>Preparar partida</h1><p>Si necesitas cargar una partida distinta, selecciona su archivo.</p>
 <label class="file">Cargar partida <input type="file" id="fileStart" accept=".json,application/json"></label>
@@ -37,7 +47,8 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 <section class="card"><h2 class="section-title">Comprobar cartón</h2><div class="controls"><label for="cardSelect">Nº</label><select id="cardSelect"><option value="">Elige cartón</option></select></div><div id="checkGrid" class="checkgrid"></div><div class="result" id="checkResult" aria-live="polite"></div></section>
 </div></div>
 <details class="card board" id="board"><summary>Ver tablero de PLU <span id="boardCount"></span></summary><div class="numbers" id="numbers"></div></details>
-<details class="card board"><summary>Historial completo</summary><ol id="historyAll"></ol></details>
+<details class="card board"><summary>Bolas de esta partida</summary><ol id="historyAll"></ol></details>
+<details class="card board" id="past"><summary>Partidas anteriores</summary><p class="muted">Últimas 30 partidas guardadas en este navegador al empezar otra.</p><div id="archive"></div></details>
 <div class="toolbar"><button id="reset" class="secondary" type="button">Nueva partida</button><label class="file" hidden>Cambiar archivo<input id="fileChange" type="file" accept=".json,application/json"></label></div>
 <div id="storageWarning" class="storage-warning" hidden>Este navegador no permite guardar la partida. No cierres la página durante el bingo.</div>
 </div>
@@ -49,6 +60,53 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 const KEY="aldingo-v1";
 const $=id=>document.getElementById(id);
 let data=null,history=[],selected="";
+const jokes=[
+ ["¿Le damos un cartón a Samu?","¿Otro? Si ya trae uno en la coronilla."],
+ ["¿Quién ha tocado al panda?","El puto Diego."]
+];
+let jokeIndex=0;
+let taps=0,tapTimer,jokeTimer;
+$("credit").onclick=()=>{
+ clearTimeout(tapTimer);
+ tapTimer=setTimeout(()=>{taps=0;},1200);
+ if(++taps<3)return;
+ taps=0;
+ const [al,di]=jokes[jokeIndex++ % jokes.length];
+ $("alLine").textContent=al;
+ $("diLine").textContent=di;
+ $("joke").hidden=false;
+ clearTimeout(jokeTimer);
+ jokeTimer=setTimeout(()=>{$("joke").hidden=true;},4500);
+};
+
+let screenLock=null,requesting=false;
+function playing(){
+ return data && history.length>0 && history.length<data.records.length && !document.hidden;
+}
+async function syncScreen(){
+ if(!navigator.wakeLock || requesting)return;
+ try{
+  if(!playing()){
+   const old=screenLock;
+   screenLock=null;
+   await old?.release();
+  }else if(!screenLock || screenLock.released){
+   requesting=true;
+   const lock=await navigator.wakeLock.request("screen");
+   if(playing())screenLock=lock;
+   else await lock.release();
+  }
+ }catch{}finally{requesting=false;}
+}
+document.addEventListener("visibilitychange",syncScreen);
+window.addEventListener("pageshow",syncScreen);
+let cooling=false;
+function updateDraw(){
+ const done=history.length===data.records.length;
+ $("draw").disabled=done||cooling;
+ $("draw").textContent=done?"Sorteo completo":"Sacar bola";
+ $("draw").classList.toggle("cooling",cooling&&!done);
+}
 function validate(raw){
  if(!raw||!Array.isArray(raw.records)||raw.records.length<16||!Array.isArray(raw.cards)||!raw.cards.length)throw Error("El archivo no es una partida válida.");
  const records=raw.records.map(r=>{
@@ -69,6 +127,40 @@ function assess(c,drawn){
  return {matches,lines:rows.filter(row=>row.every(n=>drawn.has(n))).length,bingo:matches===16,rows};
 }
 function choose(remaining){if(!remaining.length)return null;return remaining[Math.floor(Math.random()*remaining.length)];}
+const ARCHIVE="aldingo-past-v1";
+function previousGames(){
+ const games=JSON.parse(localStorage.getItem(ARCHIVE)||"[]");
+ if(!Array.isArray(games))throw Error();
+ return games;
+}
+function showArchive(){
+ const root=$("archive");
+ root.replaceChildren();
+ try{
+  const games=previousGames();
+  if(!games.length)root.append(node("p","Aún no hay partidas anteriores.","muted"));
+  for(const game of games){
+   const item=document.createElement("details");
+   const date=new Date(game.end).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"medium"});
+   item.append(node("summary",date+" · "+game.draws.length+" bolas"));
+   const list=document.createElement("ol");
+   for(const [code,name] of game.draws)list.append(node("li",name+" · PLU "+code));
+   item.append(list);
+   root.append(item);
+  }
+ }catch{$("archive").textContent="No se pudo leer el historial de este navegador.";}
+}
+$("past").ontoggle=()=>{if($("past").open)showArchive();};
+function archiveCurrent(){
+ if(!history.length)return true;
+ try{
+  const names=new Map(data.records.map(r=>[r.plu,r.producto]));
+  const game={end:Date.now(),draws:history.map(n=>[n,names.get(n)])};
+  localStorage.setItem(ARCHIVE,JSON.stringify([game,...previousGames()].slice(0,30)));
+  if($("past").open)showArchive();
+  return true;
+ }catch{return confirm("No se pudo guardar esta partida. ¿Continuar y perderla?");}
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({data,history,selected}));$("storageWarning").hidden=true;}catch(e){$("storageWarning").hidden=false;}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function render(){
@@ -82,7 +174,7 @@ function render(){
  $("drawnCount").textContent=history.length+" de "+data.records.length+" sorteadas";
  $("remainingCount").textContent=(data.records.length-history.length)+" pendientes";
  const pct=100*history.length/data.records.length;$("progressBar").style.width=pct+"%";$("progressBar").parentElement.setAttribute("aria-valuenow",Math.round(pct));
- $("draw").disabled=history.length===data.records.length;$("draw").textContent=$("draw").disabled?"Sorteo completo":"Sacar bola";$("undo").disabled=!history.length;
+ updateDraw();syncScreen();$("undo").disabled=!history.length;
  $("recent").replaceChildren(...history.slice(-6).reverse().map(n=>node("span",names.get(n),"chip")));
  $("numbers").replaceChildren(...data.records.map(r=>{const el=node("span",r.plu,"cell"+(seen.has(r.plu)?" hit":""));el.title=r.producto;return el;}));
  $("boardCount").textContent=history.length+"/"+data.records.length;
@@ -102,7 +194,8 @@ function setupSelect(){
 }
 function load(raw){
  const parsed=validate(raw);
- if(data&&history.length&&!confirm("¿Cambiar archivo y perder la partida actual?"))return;
+ if(data&&history.length&&!confirm("¿Guardar la partida actual y cambiar de archivo?"))return;
+ if(!archiveCurrent())return;
  data=parsed;history=[];selected="";setupSelect();render();save();
 }
 async function fromFile(e){
@@ -111,9 +204,26 @@ async function fromFile(e){
  catch(err){if(data)alert(err.message);else $("error").textContent=err.message;}
 }
 $("fileStart").addEventListener("change",fromFile);$("fileChange").addEventListener("change",fromFile);
-$("draw").onclick=()=>{if(!data)return;const seen=new Set(history);const next=choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));if(next===null)return;history.push(next);render();save();};
+$("draw").onclick=()=>{
+ if(!data||cooling)return;
+ const seen=new Set(history);
+ const next=choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));
+ if(next===null)return;
+ cooling=true;
+ setTimeout(()=>{cooling=false;updateDraw();},1000);
+ history.push(next);
+ render();save();
+ if(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
+  $("currentName").animate?.([{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
+ }
+ try{navigator.vibrate?.(25);}catch{}
+};
 $("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){history.pop();render();save();}};
-$("reset").onclick=()=>{if(!history.length||confirm("¿Empezar una partida nueva? Se borrarán las bolas sorteadas.")){history=[];selected="";render();save();}};
+$("reset").onclick=()=>{
+ if(history.length&&!confirm("¿Guardar esta partida en el historial y empezar otra?"))return;
+ if(!archiveCurrent())return;
+ history=[];selected="";render();save();
+};
 $("cardSelect").onchange=e=>{selected=e.target.value;render();save();};
 $("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert("Pantalla completa no disponible en este navegador.");}catch{alert("No se pudo activar la pantalla completa.");}};
 if(!document.documentElement.requestFullscreen)$("fullscreen").hidden=true;
