@@ -20,11 +20,16 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 #joke b{color:#93defd}
 #prize{width:min(90vw,400px);border:0;border-radius:26px;padding:0;background:transparent;color:var(--navy);box-shadow:0 16px 70px #11245355;overflow:visible}
 #prize::backdrop{background:#0b214661}
-#prizeClose{display:grid;width:100%;padding:26px 18px 20px;gap:12px;background:linear-gradient(90deg,#3da0cd 33%,var(--navy) 33% 66%,var(--purple) 66%) top / 100% 9px no-repeat white;border-radius:inherit;color:inherit;text-align:center;overflow-wrap:anywhere;max-height:85dvh;overflow:auto}
+ #prizePanel{display:grid;width:100%;padding:26px 18px 20px;gap:12px;background:linear-gradient(90deg,#3da0cd 33%,var(--navy) 33% 66%,var(--purple) 66%) top / 100% 9px no-repeat white;border-radius:inherit;color:inherit;text-align:center;overflow-wrap:anywhere;max-height:85dvh;overflow:auto;cursor:default;font-weight:750}
 #prizeTitle{font-size:clamp(44px,13vw,68px);font-weight:1000;letter-spacing:-.05em;line-height:1.1}
 #prizeCards{color:#733aac;font-size:21px}
 #prizeProduct{font-size:17px}
-#prizeClose small{color:var(--muted);font-weight:500}
+#prizePanel small{color:var(--muted);font-weight:500}
+#prizeCountdown{display:block;height:7px;background:#d7e1ef;border-radius:20px;overflow:hidden}
+#prizeCountdown span{display:block;height:100%;background:linear-gradient(90deg,#3da0cd,var(--navy),var(--purple));transform-origin:left}
+#prize[open] #prizeCountdown span{animation:prizeCountdown 5s linear both}
+@keyframes prizeCountdown{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){#prize[open] #prizeCountdown span{animation:none}}
 #confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 #confetti i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:fall 3s linear both}
 @keyframes fall{to{transform:translate(6vw,110vh) rotate(680deg) rotateY(540deg)}}
@@ -40,7 +45,7 @@ button,input,select{font:inherit}button,.file{border:0;border-radius:12px;backgr
 <body>
 <dialog id="prize" aria-labelledby="prizeTitle" aria-describedby="prizeCards prizeProduct">
 <div id="confetti" aria-hidden="true"></div>
-<button id="prizeClose" type="button"><span id="prizeTitle"></span><span id="prizeCards"></span><span id="prizeProduct"></span><small>Toca para continuar</small></button>
+<div id="prizePanel" tabindex="-1" autofocus><span id="prizeTitle"></span><span id="prizeCards"></span><span id="prizeProduct"></span><small>Continuamos en unos segundos…</small><span id="prizeCountdown" aria-hidden="true"><span></span></span></div>
 </dialog>
 <main>
 <div id="joke" role="status" hidden><b>Al</b> · <span id="alLine"></span><br><b>Di</b> · <span id="diLine"></span></div>
@@ -123,8 +128,8 @@ function closePrize(){
  if($("prize").open)$("prize").close();
  $("confetti").replaceChildren();
 }
-$("prize").onclick=closePrize;
-$("prize").oncancel=closePrize;
+// El premio permanece visible cinco segundos, incluso al pulsar o usar Atrás/Escape.
+$("prize").oncancel=e=>e.preventDefault();
 function vibratePrize(bingo,test=false){
  const status=$("vibrateStatus");
  let message="";
@@ -262,7 +267,7 @@ async function fromFile(e){
 }
 $("fileStart").addEventListener("change",fromFile);$("fileChange").addEventListener("change",fromFile);
 $("draw").onclick=()=>{
- if(!data)return;
+ if(!data||$("prize").open)return;
  const seen=new Set(history);
  const next=redo.pop()??choose(data.records.map(r=>r.plu).filter(n=>!seen.has(n)));
  if(next===null)return;
@@ -282,8 +287,9 @@ $("draw").onclick=()=>{
   celebrate(bingos.length>0,winners);
  }
 };
-$("undo").onclick=()=>{if(history.length&&confirm("¿Deshacer la última bola?")){redo.push(history.pop());render();save();}};
+$("undo").onclick=()=>{if(!$("prize").open&&history.length&&confirm("¿Deshacer la última bola?")){redo.push(history.pop());render();save();}};
 $("reset").onclick=()=>{
+ if($("prize").open)return;
  if(history.length&&!confirm("¿Guardar esta partida en el historial y empezar otra?"))return;
  if(!archiveCurrent())return;
  history=[];redo=[];selected="";render();save();
